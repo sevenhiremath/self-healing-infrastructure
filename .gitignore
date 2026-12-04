@@ -23,3 +23,7 @@ nohup.out
 
 # Machine-specific service configuration
 self-healing-infra.service.local
+
+*.tfvars
+*.tfplan
+docs/failure-tests.csv

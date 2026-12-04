@@ -21,27 +21,9 @@ output "asg_name" {
   value       = aws_autoscaling_group.app.name
 }
 
-output "architecture" {
-  description = "Human-readable Rung 4 architecture"
-  value       = <<-EOT
-  VPC
-  ├── Public Subnet A (${aws_subnet.public_a.availability_zone})
-  │   └── EC2 instances managed by ASG
-  │
-  ├── Public Subnet B (${aws_subnet.public_b.availability_zone})
-  │   └── EC2 instances managed by ASG
-  │
-  ├── Internet Gateway
-  ├── Public Route Table
-  │
-  ├── Application Load Balancer
-  │   └── Target Group
-  │       ├── HTTP :5000
-  │       └── /health health check
-  │
-  └── Auto Scaling Group
-      ├── min     = 2
-      ├── desired = 2
-      └── max     = 2
-  EOT
+output "launch_template_version" {
+  value = aws_autoscaling_group.app.launch_template[0].version
+}
+output "target_group_arn" {
+  value = aws_lb_target_group.app.arn
 }
