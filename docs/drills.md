@@ -36,7 +36,9 @@ bash scripts/measure_systemd_recovery.sh
 cat docs/failure-tests.csv
 ```
 
-The workspace that produced the five measurements above has no systemd manager. Use the recovery job log for evidence of the service drill. The local CSV can contain older T1 rows that counted a new PID alone. T2 rows also require HTTP.
+The workspace that produced the five measurements above has no systemd manager. On the Ubuntu runner, killing master PID 3103 resulted in a new main PID of 3147 and a successful HTTP response after 3.215 seconds. In a separate drill on that runner the worker recovered in 0.095 seconds. Both are single observations from commit `0cdfce6`. The same run passed four route tests and five mocked Terraform tests. [Read the recovery log](https://github.com/sevenhiremath/self-healing-infrastructure/actions/runs/47253201194/job/144773896797) · [Read the infrastructure log](https://github.com/sevenhiremath/self-healing-infrastructure/actions/runs/47253201194/job/144773896548)
+
+The local CSV can contain older T1 rows that counted a new PID alone. T2 rows also require HTTP.
 
 ## What still needs an AWS exercise
 
