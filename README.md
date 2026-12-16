@@ -1,47 +1,28 @@
-# Self-healing infrastructure
+# Self healing infrastructure on AWS
 
-I built this project to understand what happens when an application process crashes or an EC2 instance becomes unhealthy.
+What happens if Flask crashes while the EC2 instance is still healthy?
 
-The application is deliberately small: a Flask service with a health endpoint and an in-memory counter. Most of the work is in deploying it, checking its health and recovering from failures.
+I built a small service to test two ways to recover. **systemd restarts the process** on the same machine. If the target stays unhealthy, **EC2 Auto Scaling replaces the instance**. A counter makes it easy to see what a restart loses.
 
-## How it works
+[Run the local experiment](#try-it-locally) · [Inspect the Terraform](terraform/main.tf) · [Measure a systemd restart](#measure-process-recovery)
 
-```text
-HTTP request
-    |
-Application Load Balancer
-    |
-Target group checks /health
-    |
-Two EC2 instances in an Auto Scaling Group
-    |
-Flask application supervised by systemd
-```
+![HTTP on port 80 enters an Application Load Balancer, which forwards to Flask on port 5000 across two public subnets in separate availability zones. Each EC2 instance runs systemd.](docs/architecture.svg)
 
-Terraform creates a VPC, two public subnets in separate availability zones, security groups, an Application Load Balancer, a launch template and an Auto Scaling Group. The group currently keeps two instances running.
+## What happens during a failure?
 
-The launch template uses [user-data.sh](terraform/user-data.sh) to install Python and Flask, write the application and start a systemd service.
+| Failure | What responds | How to verify it |
+| --- | --- | --- |
+| Flask exits | [systemd](terraform/user-data.sh) waits 3 seconds before attempting a restart. | Check the new PID and request `/health` directly on that host. |
+| Flask hangs but the process stays alive | The [load balancer](terraform/main.tf) checks `/health` every 10 seconds with a 5 second timeout. Two consecutive failures mark the target unhealthy. | Inspect target health. A successful request through the load balancer could have reached the other instance. |
+| An instance stays unhealthy | The Auto Scaling Group uses ELB health and maintains two instances. New instances get a 120 second grace period. | Compare instance IDs and check scaling activity, then confirm the replacement passes health checks. |
 
-There are two recovery mechanisms:
+A fast restart can happen between probes. A flat healthy host count on the [CloudWatch dashboard](terraform/monitoring.tf) can miss a crash. The systemd journal on that host tells you whether Flask restarted.
 
-- **Application process recovery:** systemd starts the process again after it exits. The service uses `Restart=always` with a three-second delay.
-- **Instance recovery:** the Auto Scaling Group uses load-balancer health checks to identify and replace unhealthy instances. The load balancer sends requests to healthy targets.
+## Try it locally
 
-[monitoring.tf](terraform/monitoring.tf) defines a CloudWatch dashboard for request count, healthy targets, unhealthy targets and CPU usage.
+Both processes returned `200 OK`. The first counted up to 2. The next started again at 1 because the counter lives in process memory. Two healthy instances behind the load balancer also have independent counters.
 
-## Files worth reading
-
-| File | Purpose |
-| --- | --- |
-| [app.py](app.py) | The small Flask application |
-| [terraform/main.tf](terraform/main.tf) | Networking, load balancer and EC2 configuration |
-| [terraform/user-data.sh](terraform/user-data.sh) | Instance setup and service installation |
-| [terraform/monitoring.tf](terraform/monitoring.tf) | CloudWatch dashboard |
-| [deploy/self-healing-infra.service.example](deploy/self-healing-infra.service.example) | Service template for a separate Linux installation |
-| [scripts/measure_systemd_recovery.sh](scripts/measure_systemd_recovery.sh) | Process recovery measurement |
-| [labs/nginx-backend/](labs/nginx-backend/) | Earlier WSL lab for Nginx routing and backend polling |
-
-## Run the application locally
+![Recorded HTTP responses before and after a forced process exit. Health returned OK both times and the next counter value was 1.](docs/restart.svg)
 
 Python 3 and pip are required.
 
@@ -51,20 +32,26 @@ cd self-healing-infrastructure
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install flask
-python app.py
+python scripts/demo_restart.py
 ```
+
+The [experiment](scripts/demo_restart.py) starts the real Flask app on a temporary loopback port, makes HTTP requests, kills its own child process and starts a fresh one. It exits with an error if any response differs from the expected status or body. The script handles the restart itself. Testing automatic recovery requires systemd or AWS.
+
+For manual requests, run `python app.py` and visit [the health endpoint](http://127.0.0.1:5000/health) or [the counter](http://127.0.0.1:5000/counter).
 
 On Windows, activate the environment with `.venv\Scripts\Activate.ps1`.
 
-The application listens on port 5000:
+## Measure process recovery
 
-| Route | Response |
-| --- | --- |
-| `/` | A greeting |
-| `/health` | `OK` |
-| `/counter` | An incrementing counter |
+On a Linux machine where the service is already installed and running using the [example unit](deploy/self-healing-infra.service.example) or the EC2 startup script:
 
-Running `python app.py` alone does not add automatic recovery. That comes from the systemd service on Linux.
+```bash
+bash scripts/measure_systemd_recovery.sh self-healing-infra.service
+```
+
+The script kills the application's main process, waits for a new active process and writes a result to `docs/failure-tests.csv`. Run it only on your test service.
+
+This measures process recovery. Check HTTP readiness separately with `curl -fsS http://127.0.0.1:5000/health` on the instance. The configured delay alone cannot tell you how long users waited.
 
 ## Review the AWS deployment
 
@@ -82,30 +69,10 @@ Review the plan before running `terraform apply`. Deployment creates paid AWS re
 
 [outputs.tf](terraform/outputs.tf) exposes the load balancer address, service URL, availability zones and Auto Scaling Group name. The EC2 security group allows application traffic from the ALB security group.
 
-## Measure process recovery
+The [launch script](terraform/user-data.sh) writes its own Flask application on the instance. Changes to the local [app.py](app.py) alone will not reach EC2.
 
-On a Linux machine where the service is already installed and running:
+## Limits of this lab
 
-```bash
-bash scripts/measure_systemd_recovery.sh self-healing-infra.service
-```
+The service uses plain HTTP and Flask’s development server. The health check only tests whether Flask can answer. The group has a fixed capacity of two, so it replaces unhealthy machines without scaling out under load. The dashboard shows metrics only. I haven't published an AWS recovery time or uptime measurement.
 
-The script kills the application's main process, waits for a new active process and writes a result to `docs/failure-tests.csv`. Run it only on your test service.
-
-This measures process recovery. It does not measure successful HTTP responses, instance replacement time or end-to-end availability. The three-second restart delay is a setting, not a measured recovery result.
-
-## What I learned
-
-Process supervision and infrastructure health checks solve different problems. Restarting a crashed process can be quicker than replacing a whole instance, while instance replacement handles failures that process restarts cannot fix.
-
-Using Terraform also made the network and deployment configuration easier to review than a list of manual console steps.
-
-## Current scope
-
-- The counter is held in memory. It resets after a process restart and is separate on each instance.
-- The application uses Flask's development server. This is a learning deployment.
-- `/health` checks that the application responds; it does not check a database or other dependencies.
-- The published Terraform includes dashboard metrics. SNS alerts and Lambda remediation are not defined in this version.
-- No measured uptime, zero-loss result or recovery-time benchmark is published here yet.
-
-Terraform state, credentials, logs and the machine-specific service file are excluded from the repository.
+For an earlier routing experiment, see the [Nginx and backend polling lab](labs/nginx-backend/).

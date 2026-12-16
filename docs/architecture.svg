@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 510" width="1120" height="510" role="img">
+<title>AWS request path and recovery mechanisms</title>
+<rect width="1120" height="510" rx="20" fill="#101d30"/>
+<g font-family="Arial, sans-serif" fill="#f5f8ff">
+
+<text x="38" y="51" font-size="30" font-weight="700" fill="white">Request path</text><text x="745" y="49" font-size="21" font-weight="400" fill="#c5d3e7">VPC    /    10.0.0.0/16    /    IPv4</text>
+<path stroke="#70e5c2" fill="none" stroke-width="3" d="M92 246 H190 M467 246 H520 V163 H586 M520 246 V329 H586"/>
+<path fill="#70e5c2" d="M190 246l-13 -8v16z M586 163l-13 -8v16z M586 329l-13 -8v16z"/>
+<circle cx="520" cy="246" r="6" fill="#70e5c2"/>
+<g fill="#192f48" stroke="#54708a" stroke-width="2">
+<circle cx="82" cy="246" r="39"/>
+<rect x="195" y="169" width="272" height="154" rx="14"/>
+</g>
+<g fill="none" stroke="#97c9ff" stroke-width="2"><circle cx="82" cy="246" r="23"/><ellipse cx="82" cy="246" rx="10" ry="23"/><path d="M59 246h46 M62 235h40 M62 257h40"/></g>
+<text x="48" y="316" font-size="23" font-weight="400" fill="#f5f8ff">Client</text><text x="210" y="144" font-size="20" font-weight="700" fill="#70e5c2">HTTP   :80</text>
+<text x="218" y="208" font-size="26" font-weight="700" fill="white">Application</text><text x="218" y="240" font-size="26" font-weight="700" fill="white">Load Balancer</text><text x="218" y="290" font-size="21" font-weight="400" fill="#70e5c2">GET /health   ·   10 s</text>
+<rect x="550" y="78" width="534" height="332" rx="20" fill="none" stroke="#6d90b2" stroke-width="2" stroke-dasharray="7 7"/>
+<g transform="translate(592 102)">
+<rect width="467" height="122" rx="12" fill="#1c344e"/>
+<text x="20" y="34" font-size="21" font-weight="700" fill="#97c9ff">Public subnet A    /    10.0.1.0/24</text>
+<text x="20" y="72" font-size="24" font-weight="700" fill="white">EC2</text><text x="116" y="72" font-size="24" font-weight="400" fill="#f5f8ff">systemd</text><text x="283" y="72" font-size="24" font-weight="400" fill="#f5f8ff">Flask :5000</text>
+<path stroke="#70e5c2" stroke-width="2.6" fill="none" d="M226 64h39m-9 -7l9 7 -9 7"/>
+<text x="20" y="102" font-size="17" font-weight="400" fill="#c5d3e7">t3.micro</text><text x="116" y="102" font-size="18" font-weight="400" fill="#ffca82">Restart delay   3 s</text></g>
+<g transform="translate(592 268)">
+<rect width="467" height="122" rx="12" fill="#1c344e"/>
+<text x="20" y="34" font-size="21" font-weight="700" fill="#97c9ff">Public subnet B    /    10.0.2.0/24</text>
+<text x="20" y="72" font-size="24" font-weight="700" fill="white">EC2</text><text x="116" y="72" font-size="24" font-weight="400" fill="#f5f8ff">systemd</text><text x="283" y="72" font-size="24" font-weight="400" fill="#f5f8ff">Flask :5000</text>
+<path stroke="#70e5c2" stroke-width="2.6" fill="none" d="M226 64h39m-9 -7l9 7 -9 7"/>
+<text x="20" y="102" font-size="17" font-weight="400" fill="#c5d3e7">t3.micro</text><text x="116" y="102" font-size="18" font-weight="400" fill="#ffca82">Restart delay   3 s</text></g>
+<text x="37" y="464" font-size="24" font-weight="700" fill="white">Auto Scaling Group</text><text x="298" y="464" font-size="22" font-weight="400" fill="#c5d3e7">2 instances    /    ELB health checks    /    120 s startup grace period</text>
+</g></svg>
