@@ -5,11 +5,14 @@ terraform {
     }
   }
 
-  required_version = ">= 1.0"
+  required_version = ">= 1.10, < 2.0"
 }
 
 provider "aws" {
   region = var.aws_region
+  default_tags {
+    tags = { Project = "self-healing-infra", Environment = "lab" }
+  }
 }
 
 data "aws_availability_zones" "available" {
@@ -89,14 +92,14 @@ resource "aws_security_group" "alb" {
     from_port   = 80
     to_port     = 80
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = [var.client_cidr]
   }
 
   egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
+    from_port   = 5000
+    to_port     = 5000
+    protocol    = "tcp"
+    cidr_blocks = [aws_subnet.public_a.cidr_block, aws_subnet.public_b.cidr_block]
   }
 
   tags = {
@@ -106,16 +109,8 @@ resource "aws_security_group" "alb" {
 
 resource "aws_security_group" "app" {
   name        = "self-healing-infra-sg"
-  description = "Allow SSH and Flask traffic from the ALB"
+  description = "Allow SSH and Flask traffic from the ALB" # Retain immutable description for existing state.
   vpc_id      = aws_vpc.main.id
-
-  ingress {
-    description = "SSH"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = ["49.206.20.232/32"]
-  }
 
   ingress {
     description     = "Flask from ALB"
@@ -126,9 +121,9 @@ resource "aws_security_group" "app" {
   }
 
   egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
 
@@ -190,11 +185,31 @@ resource "aws_lb_listener" "app" {
 
 resource "aws_launch_template" "app" {
   name_prefix   = "self-healing-infra-"
-  image_id      = "ami-08188a5a4dfdbd573"
+  image_id      = var.ami_id
   instance_type = "t3.micro"
-  key_name      = "meow"
+  iam_instance_profile {
+    name = aws_iam_instance_profile.app.name
+  }
 
-  user_data = filebase64("${path.module}/user-data.sh")
+  metadata_options {
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+
+  block_device_mappings {
+    device_name = "/dev/xvda"
+    ebs {
+      encrypted             = true
+      volume_type           = "gp3"
+      delete_on_termination = true
+    }
+  }
+
+  user_data = base64encode(templatefile("${path.module}/user-data.sh", {
+    app          = filebase64("${path.module}/../app.py")
+    requirements = filebase64("${path.module}/../requirements.txt")
+    unit         = filebase64("${path.module}/../deploy/self-healing-infra.service.example")
+  }))
 
   network_interfaces {
     associate_public_ip_address = true
@@ -205,7 +220,8 @@ resource "aws_launch_template" "app" {
     resource_type = "instance"
 
     tags = {
-      Name = "self-healing-infra-r4"
+      Name    = "self-healing-infra-r4"
+      Project = "self-healing-infra"
     }
   }
 }
@@ -215,7 +231,7 @@ resource "aws_autoscaling_group" "app" {
 
   min_size         = 2
   desired_capacity = 2
-  max_size         = 2
+  max_size         = var.max_instances
 
   vpc_zone_identifier = [
     aws_subnet.public_a.id,
@@ -223,7 +239,7 @@ resource "aws_autoscaling_group" "app" {
   ]
 
   health_check_type         = "ELB"
-  health_check_grace_period = 120
+  health_check_grace_period = 300
 
   target_group_arns = [
     aws_lb_target_group.app.arn
@@ -231,12 +247,41 @@ resource "aws_autoscaling_group" "app" {
 
   launch_template {
     id      = aws_launch_template.app.id
-    version = "$Latest"
+    version = var.release_version == null ? tostring(aws_launch_template.app.latest_version) : tostring(var.release_version)
+  }
+
+  depends_on = [aws_lb_listener.app, aws_route_table_association.public_a, aws_route_table_association.public_b]
+
+  lifecycle {
+    ignore_changes = [desired_capacity]
+  }
+
+  instance_refresh {
+    strategy = "Rolling"
+    preferences {
+      min_healthy_percentage = 50
+      max_healthy_percentage = 100
+      instance_warmup        = 300
+      skip_matching          = true
+    }
   }
 
   tag {
     key                 = "Name"
     value               = "self-healing-infra-r4"
     propagate_at_launch = true
+  }
+}
+
+resource "aws_autoscaling_policy" "cpu" {
+  name                      = "lab-cpu-target"
+  autoscaling_group_name    = aws_autoscaling_group.app.name
+  policy_type               = "TargetTrackingScaling"
+  estimated_instance_warmup = 300
+  target_tracking_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ASGAverageCPUUtilization"
+    }
+    target_value = 35
   }
 }

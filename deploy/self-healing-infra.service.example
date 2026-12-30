@@ -3,9 +3,14 @@ Description=Self-Healing Infrastructure Flask Service
 After=network.target
 
 [Service]
-User=myapp
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+IPAddressDeny=169.254.169.254/32
 WorkingDirectory=/opt/self-healing-infra
-ExecStart=/opt/self-healing-infra/.venv/bin/python /opt/self-healing-infra/app.py
+ExecStart=/opt/self-healing-infra/.venv/bin/gunicorn --bind 0.0.0.0:5000 --workers 1 --no-control-socket --access-logfile - app:app
 Restart=always
 RestartSec=3
 

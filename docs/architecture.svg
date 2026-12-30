@@ -18,14 +18,14 @@
 <g transform="translate(592 102)">
 <rect width="467" height="122" rx="12" fill="#1c344e"/>
 <text x="20" y="34" font-size="21" font-weight="700" fill="#97c9ff">Public subnet A    /    10.0.1.0/24</text>
-<text x="20" y="72" font-size="24" font-weight="700" fill="white">EC2</text><text x="116" y="72" font-size="24" font-weight="400" fill="#f5f8ff">systemd</text><text x="283" y="72" font-size="24" font-weight="400" fill="#f5f8ff">Flask :5000</text>
+<text x="20" y="72" font-size="24" font-weight="700" fill="white">EC2</text><text x="116" y="72" font-size="24" font-weight="400" fill="#f5f8ff">systemd</text><text x="283" y="72" font-size="24" font-weight="400" fill="#f5f8ff">Gunicorn :5000</text>
 <path stroke="#70e5c2" stroke-width="2.6" fill="none" d="M226 64h39m-9 -7l9 7 -9 7"/>
 <text x="20" y="102" font-size="17" font-weight="400" fill="#c5d3e7">t3.micro</text><text x="116" y="102" font-size="18" font-weight="400" fill="#ffca82">Restart delay   3 s</text></g>
 <g transform="translate(592 268)">
 <rect width="467" height="122" rx="12" fill="#1c344e"/>
 <text x="20" y="34" font-size="21" font-weight="700" fill="#97c9ff">Public subnet B    /    10.0.2.0/24</text>
-<text x="20" y="72" font-size="24" font-weight="700" fill="white">EC2</text><text x="116" y="72" font-size="24" font-weight="400" fill="#f5f8ff">systemd</text><text x="283" y="72" font-size="24" font-weight="400" fill="#f5f8ff">Flask :5000</text>
+<text x="20" y="72" font-size="24" font-weight="700" fill="white">EC2</text><text x="116" y="72" font-size="24" font-weight="400" fill="#f5f8ff">systemd</text><text x="283" y="72" font-size="24" font-weight="400" fill="#f5f8ff">Gunicorn :5000</text>
 <path stroke="#70e5c2" stroke-width="2.6" fill="none" d="M226 64h39m-9 -7l9 7 -9 7"/>
 <text x="20" y="102" font-size="17" font-weight="400" fill="#c5d3e7">t3.micro</text><text x="116" y="102" font-size="18" font-weight="400" fill="#ffca82">Restart delay   3 s</text></g>
-<text x="37" y="464" font-size="24" font-weight="700" fill="white">Auto Scaling Group</text><text x="298" y="464" font-size="22" font-weight="400" fill="#c5d3e7">2 instances    /    ELB health checks    /    120 s startup grace period</text>
+<text x="37" y="464" font-size="24" font-weight="700" fill="white">Auto Scaling Group</text><text x="298" y="464" font-size="22" font-weight="400" fill="#c5d3e7">2 to 3 instances    /    ELB health checks    /    300 s startup grace period</text>
 </g></svg>
